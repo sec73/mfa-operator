@@ -1,6 +1,6 @@
 # MFAOperator Kubernetes Operator
 
-A Kubernetes operator written in Go that manages [MFAOperator](https://github.com/gpappsoft/privacyidea-docker) instances as first-class Kubernetes resources. The operator handles the full lifecycle — creation, configuration, updates, and deletion — for any number of independent MFAOperator deployments on a single cluster.
+A Kubernetes operator written in Go that manages [privacyidea-docker](https://github.com/gpappsoft/privacyidea-docker) instances as first-class Kubernetes resources. The operator handles the full lifecycle — creation, configuration, updates, and deletion — for any number of independent MFAOperator deployments on a single cluster.
 
 ## Features
 
