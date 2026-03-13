@@ -1,0 +1,156 @@
+---
+# Example: running three independent MFAOperator instances side-by-side
+# The operator manages each completely independently.
+#
+# Apply with:
+#   kubectl apply -f config/samples/mfaoperator_v1alpha1_multi_instance.yaml
+
+# ── Shared Namespace ─────────────────────────────────────────────────────────
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mfaoperator-dev
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mfaoperator-staging
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mfaoperator-prod
+
+# ── Secrets (one per namespace) ───────────────────────────────────────────────
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mfaoperator-secrets
+  namespace: mfaoperator-dev
+type: Opaque
+stringData:
+  PI_ADMIN_PASS: "dev-admin-password"
+  PI_PEPPER: "dev-pepper-value-must-be-32-chars!"
+  PI_SECRET: "dev-secret-value-must-be-32-chars!"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mfaoperator-secrets
+  namespace: mfaoperator-staging
+type: Opaque
+stringData:
+  PI_ADMIN_PASS: "staging-admin-password"
+  PI_PEPPER: "stg-pepper-value-must-be-32-chars!"
+  PI_SECRET: "stg-secret-value-must-be-32-chars!"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mfaoperator-secrets
+  namespace: mfaoperator-prod
+type: Opaque
+stringData:
+  PI_ADMIN_PASS: "prod-admin-CHANGEME"
+  PI_PEPPER: "prd-pepper-value-must-be-32-chars!"
+  PI_SECRET: "prd-secret-value-must-be-32-chars!"
+  DB_PASSWORD: "prod-db-password"
+
+# ── Dev instance (SQLite, 1 replica, no persistence) ─────────────────────────
+---
+apiVersion: mfaoperator.sec73.io/v1alpha1
+kind: MFAOperator
+metadata:
+  name: mfaoperator
+  namespace: mfaoperator-dev
+spec:
+  image: docker.io/gpappsoft/privacyidea-docker:latest
+  replicas: 1
+  secretName: mfaoperator-secrets
+  admin:
+    username: admin
+  logLevel: DEBUG
+  workers: 2
+  service:
+    type: ClusterIP
+    port: 80
+
+# ── Staging instance (SQLite, 1 replica, with persistence) ───────────────────
+---
+apiVersion: mfaoperator.sec73.io/v1alpha1
+kind: MFAOperator
+metadata:
+  name: mfaoperator
+  namespace: mfaoperator-staging
+spec:
+  image: docker.io/gpappsoft/privacyidea-docker:3.9.2
+  replicas: 1
+  secretName: mfaoperator-secrets
+  admin:
+    username: admin
+  logLevel: INFO
+  workers: 4
+  storage:
+    size: 2Gi
+    accessModes: [ReadWriteOnce]
+  service:
+    type: ClusterIP
+    port: 80
+
+# ── Production instance (MySQL, 2 replicas, persistence, Ingress) ─────────────
+---
+apiVersion: mfaoperator.sec73.io/v1alpha1
+kind: MFAOperator
+metadata:
+  name: mfaoperator
+  namespace: mfaoperator-prod
+spec:
+  image: docker.io/gpappsoft/privacyidea-docker:3.9.2
+  replicas: 2
+  secretName: mfaoperator-secrets
+  admin:
+    username: superadmin
+  logLevel: WARNING
+  workers: 8
+  updateStrategy: RollingUpdate
+  database:
+    type: mysql
+    host: mariadb.mfaoperator-prod.svc.cluster.local
+    port: 3306
+    name: mfaoperator
+    user: mfaoperator
+    passwordSecretKey: DB_PASSWORD
+  storage:
+    size: 10Gi
+    storageClassName: standard
+    accessModes: [ReadWriteOnce]
+  service:
+    type: ClusterIP
+    port: 80
+  ingress:
+    enabled: true
+    className: nginx
+    hostname: mfa.example.com
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+    tls:
+      - secretName: mfaoperator-prod-tls
+        hosts: [mfa.example.com]
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: mfaoperator
+                app.kubernetes.io/instance: mfaoperator
+            topologyKey: kubernetes.io/hostname

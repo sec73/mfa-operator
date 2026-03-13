@@ -1,0 +1,330 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: mfaoperators.mfaoperator.sec73.io
+spec:
+  group: mfaoperator.sec73.io
+  names:
+    kind: MFAOperator
+    listKind: MFAOperatorList
+    plural: mfaoperators
+    singular: mfaoperator
+    shortNames:
+      - pi
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+        scale:
+          specReplicasPath: .spec.replicas
+          statusReplicasPath: .status.readyReplicas
+      additionalPrinterColumns:
+        - name: Phase
+          type: string
+          jsonPath: ".status.phase"
+        - name: Ready
+          type: integer
+          jsonPath: ".status.readyReplicas"
+        - name: MariaDB
+          type: boolean
+          jsonPath: ".status.mariadbReady"
+        - name: Image
+          type: string
+          jsonPath: ".status.currentImage"
+        - name: Age
+          type: date
+          jsonPath: ".metadata.creationTimestamp"
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            apiVersion:
+              type: string
+            kind:
+              type: string
+            metadata:
+              type: object
+            spec:
+              type: object
+              required:
+                - admin
+                - secretName
+              properties:
+                image:
+                  type: string
+                  default: "docker.io/gpappsoft/privacyidea-docker:latest"
+                replicas:
+                  type: integer
+                  format: int32
+                  minimum: 0
+                  default: 1
+                secretName:
+                  type: string
+                logLevel:
+                  type: string
+                  default: INFO
+                  enum: [DEBUG, INFO, WARNING, ERROR, CRITICAL]
+                workers:
+                  type: integer
+                  format: int32
+                  minimum: 1
+                  default: 4
+                port:
+                  type: integer
+                  format: int32
+                  default: 8080
+                updateStrategy:
+                  type: string
+                  default: RollingUpdate
+                  enum: [RollingUpdate, Recreate]
+                admin:
+                  type: object
+                  properties:
+                    username:
+                      type: string
+                      default: admin
+                    passwordSecretKey:
+                      type: string
+                      default: PI_ADMIN_PASS
+                database:
+                  type: object
+                  properties:
+                    mariadb:
+                      type: object
+                      required:
+                        - enabled
+                      properties:
+                        enabled:
+                          type: boolean
+                          default: false
+                        image:
+                          type: string
+                          default: "mariadb:11.3"
+                        database:
+                          type: string
+                          default: mfaoperator
+                        user:
+                          type: string
+                          default: mfaoperator
+                        passwordSecretKey:
+                          type: string
+                          default: DB_PASSWORD
+                        rootPasswordSecretKey:
+                          type: string
+                          default: MARIADB_ROOT_PASSWORD
+                        port:
+                          type: integer
+                          format: int32
+                          default: 3306
+                        storage:
+                          type: object
+                          properties:
+                            storageClassName:
+                              type: string
+                            size:
+                              type: string
+                              default: "5Gi"
+                            accessModes:
+                              type: array
+                              items:
+                                type: string
+                              default: [ReadWriteOnce]
+                        resources:
+                          type: object
+                          properties:
+                            requests:
+                              type: object
+                              additionalProperties:
+                                type: string
+                            limits:
+                              type: object
+                              additionalProperties:
+                                type: string
+                    external:
+                      type: object
+                      properties:
+                        type:
+                          type: string
+                          enum: [mysql, postgresql, sqlite]
+                          default: sqlite
+                        host:
+                          type: string
+                        port:
+                          type: integer
+                          format: int32
+                          default: 3306
+                        name:
+                          type: string
+                          default: mfaoperator
+                        user:
+                          type: string
+                          default: mfaoperator
+                        passwordSecretKey:
+                          type: string
+                          default: DB_PASSWORD
+                service:
+                  type: object
+                  properties:
+                    type:
+                      type: string
+                      default: ClusterIP
+                      enum: [ClusterIP, NodePort, LoadBalancer]
+                    port:
+                      type: integer
+                      format: int32
+                      default: 80
+                    nodePort:
+                      type: integer
+                      format: int32
+                    annotations:
+                      type: object
+                      additionalProperties:
+                        type: string
+                ingress:
+                  type: object
+                  required:
+                    - hostname
+                  properties:
+                    enabled:
+                      type: boolean
+                      default: false
+                    className:
+                      type: string
+                    hostname:
+                      type: string
+                    annotations:
+                      type: object
+                      additionalProperties:
+                        type: string
+                    tls:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                          - secretName
+                        properties:
+                          secretName:
+                            type: string
+                          hosts:
+                            type: array
+                            items:
+                              type: string
+                storage:
+                  type: object
+                  properties:
+                    storageClassName:
+                      type: string
+                    size:
+                      type: string
+                      default: "1Gi"
+                    accessModes:
+                      type: array
+                      items:
+                        type: string
+                      default: [ReadWriteOnce]
+                extraEnv:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - name
+                    properties:
+                      name:
+                        type: string
+                      value:
+                        type: string
+                      valueFrom:
+                        type: object
+                        properties:
+                          secretKeyRef:
+                            type: object
+                            required: [name, key]
+                            properties:
+                              name:
+                                type: string
+                              key:
+                                type: string
+                          configMapKeyRef:
+                            type: object
+                            required: [name, key]
+                            properties:
+                              name:
+                                type: string
+                              key:
+                                type: string
+                resources:
+                  type: object
+                  properties:
+                    requests:
+                      type: object
+                      additionalProperties:
+                        type: string
+                    limits:
+                      type: object
+                      additionalProperties:
+                        type: string
+                nodeSelector:
+                  type: object
+                  additionalProperties:
+                    type: string
+                tolerations:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      key:
+                        type: string
+                      operator:
+                        type: string
+                      value:
+                        type: string
+                      effect:
+                        type: string
+                      tolerationSeconds:
+                        type: integer
+                        format: int64
+                affinity:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                  enum: [Pending, Running, Updating, Degraded, Failed]
+                readyReplicas:
+                  type: integer
+                  format: int32
+                mariadbReady:
+                  type: boolean
+                currentImage:
+                  type: string
+                message:
+                  type: string
+                observedGeneration:
+                  type: integer
+                  format: int64
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    required: [type, status, reason, message, lastTransitionTime]
+                    properties:
+                      type:
+                        type: string
+                      status:
+                        type: string
+                      reason:
+                        type: string
+                      message:
+                        type: string
+                      lastTransitionTime:
+                        type: string
+                        format: date-time
+                      observedGeneration:
+                        type: integer
+                        format: int64

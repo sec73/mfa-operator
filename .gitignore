@@ -1,0 +1,9 @@
+bin/
+cover.out
+*.test
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo

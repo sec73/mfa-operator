@@ -1,0 +1,43 @@
+---
+# Connect to an existing external MySQL/MariaDB/PostgreSQL.
+# Operator sets: DB_API, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mfaoperator-secrets
+  namespace: default
+type: Opaque
+stringData:
+  PI_ADMIN_PASS: "admin-password-changeme"
+  PI_PEPPER:     "pepper-value-must-be-at-least-32-chars!"
+  PI_SECRET:     "secret-value-must-be-at-least-32-chars!"
+  DB_PASSWORD:   "your-existing-db-password"
+---
+apiVersion: mfaoperator.sec73.io/v1alpha1
+kind: MFAOperator
+metadata:
+  name: mfaoperator
+  namespace: default
+spec:
+  image: docker.io/gpappsoft/privacyidea-docker:latest
+  replicas: 1
+  secretName: mfaoperator-secrets
+  admin:
+    username: admin
+    passwordSecretKey: PI_ADMIN_PASS
+  database:
+    external:
+      type: mysql                                    # mysql | postgresql
+      host: mariadb.database.svc.cluster.local
+      port: 3306
+      name: pi
+      user: pi
+      passwordSecretKey: DB_PASSWORD
+  storage:
+    size: 1Gi
+  service:
+    type: ClusterIP
+    port: 80
+  extraEnv:
+    - name: DB_EXTRA_PARAMS
+      value: "?charset=utf8"

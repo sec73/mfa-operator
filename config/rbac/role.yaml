@@ -1,0 +1,85 @@
+---
+# ServiceAccount for the operator
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mfa-operator-controller-manager
+  namespace: mfa-operator-system
+
+---
+# ClusterRole: manage MFAOperator CRs and their owned workloads across all namespaces
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: mfa-operator-manager-role
+rules:
+  # MFAOperator CRD
+  - apiGroups: ["mfaoperator.sec73.io"]
+    resources: ["mfaoperators"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["mfaoperator.sec73.io"]
+    resources: ["mfaoperators/status"]
+    verbs: ["get", "update", "patch"]
+  - apiGroups: ["mfaoperator.sec73.io"]
+    resources: ["mfaoperators/finalizers"]
+    verbs: ["update"]
+  # Workloads
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["services", "persistentvolumeclaims"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["secrets", "configmaps"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: mfa-operator-manager-rolebinding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: mfa-operator-manager-role
+subjects:
+  - kind: ServiceAccount
+    name: mfa-operator-controller-manager
+    namespace: mfa-operator-system
+
+---
+# Role: leader election leases (namespace-scoped — only needed in the operator namespace)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mfa-operator-leader-election-role
+  namespace: mfa-operator-system
+rules:
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mfa-operator-leader-election-rolebinding
+  namespace: mfa-operator-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mfa-operator-leader-election-role
+subjects:
+  - kind: ServiceAccount
+    name: mfa-operator-controller-manager
+    namespace: mfa-operator-system

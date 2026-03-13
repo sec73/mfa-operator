@@ -1,0 +1,92 @@
+---
+# Production Secret — use sealed-secrets or external-secrets-operator in real deployments
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mfaoperator-prod-secrets
+  namespace: production
+type: Opaque
+stringData:
+  PI_ADMIN_PASS: "S3cur3-Admin-P@ssw0rd"
+  PI_PEPPER: "a-long-random-pepper-string-of-at-least-32-chars"
+  PI_SECRET: "a-long-random-secret-string-of-at-least-32-chars"
+  DB_PASSWORD: "db-password-here"
+---
+# Production MFAOperator instance with MariaDB backend, persistent storage, and Ingress
+apiVersion: mfaoperator.sec73.io/v1alpha1
+kind: MFAOperator
+metadata:
+  name: mfaoperator-prod
+  namespace: production
+spec:
+  image: docker.io/gpappsoft/privacyidea-docker:latest
+  replicas: 2
+  secretName: mfaoperator-prod-secrets
+
+  admin:
+    username: superadmin
+    passwordSecretKey: PI_ADMIN_PASS
+
+  logLevel: WARNING
+  workers: 8
+  port: 8080
+  updateStrategy: RollingUpdate
+
+  database:
+    type: mysql
+    host: mariadb.production.svc.cluster.local
+    port: 3306
+    name: mfaoperator
+    user: mfaoperator
+    passwordSecretKey: DB_PASSWORD
+
+  storage:
+    storageClassName: standard
+    size: 5Gi
+    accessModes:
+      - ReadWriteOnce
+
+  service:
+    type: ClusterIP
+    port: 80
+    annotations:
+      prometheus.io/scrape: "true"
+
+  ingress:
+    enabled: true
+    className: nginx
+    hostname: mfa.example.com
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+      nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    tls:
+      - secretName: mfaoperator-prod-tls
+        hosts:
+          - mfa.example.com
+
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+
+  # Extra environment variables (optional)
+  extraEnv:
+    - name: PI_LOGFILE
+      value: "/privacyidea/etc/persistent/privacyidea.log"
+
+  nodeSelector:
+    kubernetes.io/os: linux
+
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: mfaoperator
+                app.kubernetes.io/instance: mfaoperator-prod
+            topologyKey: kubernetes.io/hostname

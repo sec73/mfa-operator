@@ -1,0 +1,29 @@
+# Git
+.git
+.gitignore
+
+# CI / tooling
+.github
+.golangci.yml
+
+# Test artifacts
+cover.out
+*.test
+
+# Build output
+bin/
+
+# Editor files
+.vscode
+.idea
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Docs / config (not needed in image)
+README.md
+config/
+hack/
