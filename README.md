@@ -23,11 +23,9 @@ A Kubernetes operator written in Go that manages [privacyidea-docker](https://gi
 This project is licensed under the **GNU AGPL v3** for open source use.
 
 If you want to use this software in a proprietary or commercial 
-context without AGPL obligations, a commercial license is available.
+context without AGPL obligations, please contact us.
 
-👉 [Get a commercial license](https://sec73.io)
-
-For questions: license@sec73.io
+👉 For questions: support@sec73.io
 
 ## Architecture
 
